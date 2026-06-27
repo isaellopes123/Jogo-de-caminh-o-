@@ -1,0 +1,51 @@
+name: Gerar APK do Jogo
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch: # Permite rodar manualmente se quiser
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+    - name: Baixar o código do repositório
+      uses: actions/checkout@v4
+
+    - name: Configurar o Node.js
+      uses: actions/setup-node@v4
+      with:
+        node-version: 20
+
+    - name: Criar package.json e Instalar Dependências
+      run: |
+        echo '{"name": "jogo-caminhao", "version": "1.0.0", "dependencies": {}}' > package.json
+        npm install @capacitor/core @capacitor/cli @capacitor/android
+
+    - name: Inicializar Capacitor
+      run: |
+        npx cap init "Meu Jogo de Caminhao" "com.meujogo.caminhao" --web-dir=.
+
+    - name: Configurar o Java
+      uses: actions/setup-java@v4
+      with:
+        distribution: 'zulu'
+        java-version: '17'
+
+    - name: Adicionar e Sincronizar Plataforma Android
+      run: |
+        npx cap add android
+        npx cap sync
+
+    - name: Compilar o APK (Gradle)
+      run: |
+        cd android
+        chmod +x gradlew
+        ./gradlew assembleDebug
+
+    - name: Disponibilizar o APK para Download
+      uses: actions/upload-artifact@v4
+      with:
+        name: Jogo-Caminhao-APK
+        path: android/app/build/outputs/apk/debug/app-debug.apk
