@@ -18,46 +18,39 @@ jobs:
       with:
         node-version: 20
 
-    - name: Garantir pasta www e arquivos básicos
-      run: |
-        mkdir -p www
-        
-        # Se os seus arquivos existirem, copia. Se não, cria arquivos básicos de teste para não quebrar.
-        if [ -f index.html ]; then cp index.html www/; else echo "<html><body><h1>Meu Jogo de Caminhao</h1><script src='game.js'></script></body></html>" > www/index.html; fi
-        if [ -f style.css ]; then cp style.css www/; else echo "body { background: #222; color: white; text-align: center; }" > www/style.css; fi
-        if [ -f game.js ]; then cp game.js www/; else echo "console.log('Jogo iniciado');" > www/game.js; fi
-        
-        # Copia a pasta assets se ela existir
-        if [ -d assets ]; then cp -r assets www/; fi
-
-    - name: Criar package.json e Instalar Dependências
-      run: |
-        echo '{"name": "jogo-caminhao", "version": "1.0.0", "dependencies": {}}' > package.json
-        npm install @capacitor/core @capacitor/cli @capacitor/android
-
-    - name: Inicializar Capacitor
-      run: |
-        npx cap init "Meu Jogo de Caminhao" "com.meujogo.caminhao" --web-dir=www
-
     - name: Configurar o Java
       uses: actions/setup-java@v4
       with:
         distribution: 'zulu'
-        java-version: '17'
+        java-version: '11' # Cordova funciona perfeitamente com o Java 11
 
-    - name: Adicionar e Sincronizar Plataforma Android
-      run: |
-        npx cap add android
-        npx cap sync
+    - name: Instalar o Cordova
+      run: npm install -g cordova
 
-    - name: Compilar o APK (Gradle)
+    - name: Criar Projeto Android com Cordova
       run: |
-        cd android
-        chmod +x gradlew
-        ./gradlew assembleDebug
+        # Cria um projeto temporário do Cordova
+        cordova create tmp_project com.meujogo.caminhao "MeuJogoCaminhao"
+        cd tmp_project
+        cordova platform add android
+        
+        # Limpa os arquivos padrão do Cordova
+        rm -rf www/*
+        
+        # Volta para a raiz e copia os SEUS arquivos do jogo para dentro do projeto
+        cd ..
+        cp index.html tmp_project/www/ 2>/dev/null || echo "<html><body><h1>Jogo de Caminhao</h1></body></html>" > tmp_project/www/index.html
+        cp style.css tmp_project/www/ 2>/dev/null || true
+        cp game.js tmp_project/www/ 2>/dev/null || true
+        cp -r assets tmp_project/www/ 2>/dev/null || true
+
+    - name: Compilar o APK
+      run: |
+        cd tmp_project
+        cordova build android --device
 
     - name: Disponibilizar o APK para Download
       uses: actions/upload-artifact@v4
       with:
         name: Jogo-Caminhao-APK
-        path: android/app/build/outputs/apk/debug/app-debug.apk
+        path: tmp_project/platforms/android/app/build/outputs/apk/debug/app-debug.apk
