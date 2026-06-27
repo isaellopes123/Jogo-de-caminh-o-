@@ -3,7 +3,7 @@ name: Gerar APK do Jogo
 on:
   push:
     branches: [ main ]
-  workflow_dispatch: # Permite rodar manualmente se quiser
+  workflow_dispatch:
 
 jobs:
   build:
@@ -18,14 +18,23 @@ jobs:
       with:
         node-version: 20
 
+    - name: Organizar arquivos na pasta www
+      run: |
+        mkdir www
+        # Copia os arquivos do jogo para a pasta www (ignorando pastas do sistema)
+        cp index.html www/ 2>/dev/null || true
+        cp style.css www/ 2>/dev/null || true
+        cp game.js www/ 2>/dev/null || true
+        cp -r assets www/ 2>/dev/null || true # Caso você tenha uma pasta de imagens
+
     - name: Criar package.json e Instalar Dependências
       run: |
         echo '{"name": "jogo-caminhao", "version": "1.0.0", "dependencies": {}}' > package.json
         npm install @capacitor/core @capacitor/cli @capacitor/android
 
-    - name: Inicializar Capacitor
+    - name: Inicializar Capacitor apontando para www
       run: |
-        npx cap init "Meu Jogo de Caminhao" "com.meujogo.caminhao" --web-dir=.
+        npx cap init "Meu Jogo de Caminhao" "com.meujogo.caminhao" --web-dir=www
 
     - name: Configurar o Java
       uses: actions/setup-java@v4
